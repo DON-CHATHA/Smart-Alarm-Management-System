@@ -1,6 +1,4 @@
-
 package com.smartalarm.engine;
-
 import com.smartalarm.model.Alarm;
 import com.smartalarm.model.RepeatType;
 

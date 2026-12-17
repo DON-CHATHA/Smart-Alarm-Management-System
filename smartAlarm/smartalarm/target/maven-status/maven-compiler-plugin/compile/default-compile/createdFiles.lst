@@ -1,5 +1,6 @@
 com\smartalarm\App.class
 com\smartalarm\model\AlarmStatus.class
+com\smartalarm\App$1.class
 com\smartalarm\engine\AlarmSoundTest.class
 com\smartalarm\engine\AlarmScheduler.class
 com\smartalarm\engine\AlarmTrigger.class
