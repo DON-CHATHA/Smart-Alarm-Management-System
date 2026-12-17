@@ -1,3 +1,4 @@
+com\smartalarm\database\MongoDBConnection.class
 com\smartalarm\App.class
 com\smartalarm\model\AlarmStatus.class
 com\smartalarm\App$1.class
