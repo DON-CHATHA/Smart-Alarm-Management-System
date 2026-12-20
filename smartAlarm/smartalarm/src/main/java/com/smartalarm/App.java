@@ -1,4 +1,3 @@
-
 package com.smartalarm;
 
 import com.smartalarm.dao.AlarmDAO;
@@ -28,6 +27,7 @@ import javafx.stage.Stage;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +50,9 @@ public class App extends Application {
         private Label statusLabel;
 
         private TextField titleField;
-        private TextField timeField;
+        private ComboBox<String> hourComboBox;
+        private ComboBox<String> minuteComboBox;
+        private ComboBox<String> amPmComboBox;
         private DatePicker datePicker;
 
         private ComboBox<RepeatType> repeatComboBox;
@@ -74,8 +76,7 @@ public class App extends Application {
                         e.printStackTrace();
 
                         Label errorLabel = new Label(
-                                        "Could not connect to MongoDB.\n"
-                                                        + e.getMessage());
+                                        "Could not connect to MongoDB.\n" + e.getMessage());
 
                         VBox errorRoot = new VBox(15, errorLabel);
                         errorRoot.setPadding(new Insets(25));
@@ -118,8 +119,7 @@ public class App extends Application {
                                                                         + " | "
                                                                         + alarm.getAlarmDate()
                                                                         + " "
-                                                                        + alarm.getAlarmTime()
-                                                                                        .format(TIME_FORMATTER)
+                                                                        + alarm.getAlarmTime().format(TIME_FORMATTER)
                                                                         + " | "
                                                                         + alarm.getRepeatType()
                                                                         + " | "
@@ -207,8 +207,28 @@ public class App extends Application {
 
                 datePicker = new DatePicker(LocalDate.now());
 
-                timeField = new TextField();
-                timeField.setPromptText("hh:mm AM/PM");
+                // Select time using 12-hour format (AM/PM)
+                hourComboBox = new ComboBox<>(
+                                FXCollections.observableArrayList(
+                                                "01", "02", "03", "04", "05", "06",
+                                                "07", "08", "09", "10", "11", "12"));
+
+                minuteComboBox = new ComboBox<>();
+
+                for (int minute = 0; minute < 60; minute++) {
+                        minuteComboBox.getItems().add(String.format("%02d", minute));
+                }
+
+                amPmComboBox = new ComboBox<>(
+                                FXCollections.observableArrayList("AM", "PM"));
+
+                hourComboBox.setValue("08");
+                minuteComboBox.setValue("00");
+                amPmComboBox.setValue("AM");
+
+                hourComboBox.setPrefWidth(75);
+                minuteComboBox.setPrefWidth(75);
+                amPmComboBox.setPrefWidth(75);
 
                 repeatComboBox = new ComboBox<>(
                                 FXCollections.observableArrayList(
@@ -329,7 +349,15 @@ public class App extends Application {
                 inputGrid.add(datePicker, 1, 1);
 
                 inputGrid.add(new Label("Alarm time:"), 0, 2);
-                inputGrid.add(timeField, 1, 2);
+
+                HBox timeLayout = new HBox(
+                                10,
+                                hourComboBox,
+                                new Label(":"),
+                                minuteComboBox,
+                                amPmComboBox);
+
+                inputGrid.add(timeLayout, 1, 2);
 
                 inputGrid.add(new Label("Repeat:"), 0, 3);
                 inputGrid.add(repeatComboBox, 1, 3);
@@ -443,13 +471,40 @@ public class App extends Application {
                                 return;
                         }
 
-                        String enteredTime = timeField.getText()
-                                        .trim()
-                                        .toUpperCase(Locale.ENGLISH);
+                        if (hourComboBox.getValue() == null
+                                        || minuteComboBox.getValue() == null
+                                        || amPmComboBox.getValue() == null) {
 
-                        LocalTime alarmTime = LocalTime.parse(
-                                        enteredTime,
-                                        TIME_FORMATTER);
+                                statusLabel.setText("Select the hour, minutes and AM/PM.");
+                                return;
+                        }
+
+                        int hour = Integer.parseInt(hourComboBox.getValue());
+                        int minute = Integer.parseInt(minuteComboBox.getValue());
+                        String period = amPmComboBox.getValue();
+
+                        // Convert 12-hour time to Java's 24-hour LocalTime.
+                        int hour24 = hour % 12;
+
+                        if ("PM".equals(period)) {
+                                hour24 += 12;
+                        }
+
+                        LocalTime alarmTime = LocalTime.of(hour24, minute);
+
+                        // Validate that the alarm is scheduled in the future
+                        LocalDateTime selectedDateTime = LocalDateTime.of(alarmDate, alarmTime);
+
+                        LocalDateTime currentDateTime = LocalDateTime.now();
+
+                        if (!selectedDateTime.isAfter(currentDateTime)) {
+
+                                statusLabel.setText(
+                                                "The selected alarm time has already passed. "
+                                                                + "Please choose a future date and time.");
+
+                                return;
+                        }
 
                         RepeatType repeatType = repeatComboBox.getValue();
 
@@ -558,8 +613,20 @@ public class App extends Application {
 
                 datePicker.setValue(selectedAlarm.getAlarmDate());
 
-                timeField.setText(
-                                selectedAlarm.getAlarmTime().format(TIME_FORMATTER));
+                LocalTime selectedTime = selectedAlarm.getAlarmTime();
+
+                int hour12 = selectedTime.getHour() % 12;
+
+                if (hour12 == 0) {
+                        hour12 = 12;
+                }
+
+                hourComboBox.setValue(String.format("%02d", hour12));
+                minuteComboBox.setValue(
+                                String.format("%02d", selectedTime.getMinute()));
+
+                amPmComboBox.setValue(
+                                selectedTime.getHour() >= 12 ? "PM" : "AM");
 
                 repeatComboBox.setValue(selectedAlarm.getRepeatType());
 
@@ -601,8 +668,9 @@ public class App extends Application {
 
                                 alarmList.getItems().remove(selectedAlarm);
 
-                                if (editingAlarm != null &&
-                                                editingAlarm.getId() == alarmId) {
+                                if (editingAlarm != null
+                                                && editingAlarm.getId() == alarmId) {
+
                                         clearForm();
                                 }
 
@@ -652,8 +720,8 @@ public class App extends Application {
                                         selectedAlarm.getSoundPath(),
                                         selectedAlarm.getSnoozeMinutes());
 
-                        if (!newEnabledState &&
-                                        trigger.isRinging(selectedAlarm.getId())) {
+                        if (!newEnabledState
+                                        && trigger.isRinging(selectedAlarm.getId())) {
 
                                 trigger.dismiss(selectedAlarm.getId());
                         }
@@ -748,7 +816,9 @@ public class App extends Application {
 
                 datePicker.setValue(LocalDate.now());
 
-                timeField.clear();
+                hourComboBox.setValue("08");
+                minuteComboBox.setValue("00");
+                amPmComboBox.setValue("AM");
 
                 repeatComboBox.setValue(RepeatType.ONCE);
 
