@@ -21,13 +21,14 @@ public class AlarmScheduler {
 
     private final ScheduledExecutorService scheduler;
 
-    private final CopyOnWriteArrayList<Alarm> alarms =
-            new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<Alarm> alarms = new CopyOnWriteArrayList<>();
 
-    private final Set<String> triggeredAlarms =
-            ConcurrentHashMap.newKeySet();
+    private final Set<String> triggeredAlarms = ConcurrentHashMap.newKeySet();
 
     private final Consumer<Alarm> alarmTrigger;
+
+    private Consumer<Alarm> onAlarmDisabled = alarm -> {
+    };
 
     private volatile boolean running = false;
 
@@ -36,13 +37,26 @@ public class AlarmScheduler {
         this.alarmTrigger = alarmTrigger;
 
         scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "Alarm-Scheduler");
+
+            Thread thread = new Thread(
+                    runnable,
+                    "Alarm-Scheduler");
+
             thread.setDaemon(true);
+
             return thread;
         });
     }
 
-    // Start monitoring alarms
+    // Set callback for automatically disabled alarms
+    public void setOnAlarmDisabled(Consumer<Alarm> callback) {
+
+        onAlarmDisabled = callback != null
+                ? callback
+                : alarm -> {
+                };
+    }
+
     public void start() {
 
         if (running) {
@@ -55,21 +69,22 @@ public class AlarmScheduler {
                 this::checkAlarms,
                 0,
                 1,
-                TimeUnit.SECONDS
-        );
+                TimeUnit.SECONDS);
 
         System.out.println("Alarm Scheduler started.");
     }
 
-    // Add a new alarm
     public void addAlarm(Alarm alarm) {
 
         if (alarm != null) {
+
+            alarms.removeIf(
+                    existing -> existing.getId() == alarm.getId());
+
             alarms.add(alarm);
         }
     }
 
-    // Load multiple alarms
     public void loadAlarms(Collection<Alarm> alarmList) {
 
         alarms.clear();
@@ -80,7 +95,6 @@ public class AlarmScheduler {
         }
     }
 
-    // Update an existing alarm
     public void updateAlarm(Alarm updatedAlarm) {
 
         if (updatedAlarm == null) {
@@ -88,30 +102,23 @@ public class AlarmScheduler {
         }
 
         alarms.removeIf(
-                alarm -> alarm.getId() == updatedAlarm.getId()
-        );
+                alarm -> alarm.getId() == updatedAlarm.getId());
 
         alarms.add(updatedAlarm);
 
-        // Allow the updated alarm to trigger again
         triggeredAlarms.removeIf(
-                key -> key.startsWith(updatedAlarm.getId() + "-")
-        );
+                key -> key.startsWith(updatedAlarm.getId() + "-"));
     }
 
-    // Remove an alarm
     public void removeAlarm(int alarmId) {
 
         alarms.removeIf(
-                alarm -> alarm.getId() == alarmId
-        );
+                alarm -> alarm.getId() == alarmId);
 
         triggeredAlarms.removeIf(
-                key -> key.startsWith(alarmId + "-")
-        );
+                key -> key.startsWith(alarmId + "-"));
     }
 
-    // Check all alarms
     private void checkAlarms() {
 
         LocalDateTime now = LocalDateTime.now();
@@ -131,8 +138,8 @@ public class AlarmScheduler {
                 }
 
                 if (alarm.getAlarmDate() == null ||
-                    alarm.getAlarmTime() == null ||
-                    alarm.getRepeatType() == null) {
+                        alarm.getAlarmTime() == null ||
+                        alarm.getRepeatType() == null) {
                     continue;
                 }
 
@@ -140,46 +147,44 @@ public class AlarmScheduler {
                     continue;
                 }
 
-                String occurrenceKey =
-                        alarm.getId() + "-" + currentDate;
+                String occurrenceKey = alarm.getId() + "-" + currentDate;
 
-                // Prevent duplicate triggering
                 if (triggeredAlarms.add(occurrenceKey)) {
 
                     System.out.println(
-                            "Alarm triggered: " + alarm.getTitle()
-                    );
+                            "Alarm triggered: " + alarm.getTitle());
 
                     alarmTrigger.accept(alarm);
 
-                    // Disable one-time alarms
                     if (alarm.getRepeatType() == RepeatType.ONCE) {
+
                         alarm.setEnabled(false);
+
+                        // Persist automatic disabling
+                        onAlarmDisabled.accept(alarm);
                     }
                 }
 
             } catch (Exception exception) {
 
                 System.err.println(
-                        "Error checking alarm: " +
-                        exception.getMessage()
-                );
+                        "Error checking alarm: "
+                                + exception.getMessage());
+
+                exception.printStackTrace();
             }
         }
     }
 
-    // Determine whether an alarm should ring
     private boolean isAlarmDue(
             Alarm alarm,
             LocalDate currentDate,
             LocalTime currentTime) {
 
-        // Alarm cannot ring before its starting date
         if (currentDate.isBefore(alarm.getAlarmDate())) {
             return false;
         }
 
-        // Check scheduled time
         if (!currentTime.equals(
                 alarm.getAlarmTime()
                         .withSecond(0)
@@ -198,36 +203,36 @@ public class AlarmScheduler {
                 return true;
 
             case WEEKDAYS:
+
                 DayOfWeek day = currentDate.getDayOfWeek();
 
                 return day != DayOfWeek.SATURDAY &&
-                       day != DayOfWeek.SUNDAY;
+                        day != DayOfWeek.SUNDAY;
 
             case WEEKENDS:
+
                 DayOfWeek weekendDay = currentDate.getDayOfWeek();
 
                 return weekendDay == DayOfWeek.SATURDAY ||
-                       weekendDay == DayOfWeek.SUNDAY;
+                        weekendDay == DayOfWeek.SUNDAY;
 
             default:
                 return false;
         }
     }
 
-    // Get all loaded alarms
     public Collection<Alarm> getAlarms() {
         return alarms;
     }
 
-    // Check engine status
     public boolean isRunning() {
         return running;
     }
 
-    // Stop the scheduler
     public void stop() {
 
         running = false;
+
         scheduler.shutdownNow();
 
         System.out.println("Alarm Scheduler stopped.");

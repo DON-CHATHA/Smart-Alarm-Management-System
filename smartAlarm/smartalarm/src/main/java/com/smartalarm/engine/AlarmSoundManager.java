@@ -14,10 +14,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class AlarmSoundManager {
 
-    private final Map<Integer, MediaPlayer> players =
-            new ConcurrentHashMap<>();
+    private final Map<Integer, MediaPlayer> players = new ConcurrentHashMap<>();
 
-    // Play an alarm sound
+    private MediaPlayer previewPlayer;
+
+    // Play an alarm continuously
     public void play(Alarm alarm) {
 
         if (alarm == null) {
@@ -35,35 +36,32 @@ public class AlarmSoundManager {
 
             try {
 
-                // Stop an existing player for this alarm
+                // An actual alarm takes priority over preview music
+                stopPreviewOnFxThread();
+
                 stopOnFxThread(alarm.getId());
 
-                String mediaUri = resolveSoundPath(soundPath);
-
-                Media media = new Media(mediaUri);
+                Media media = new Media(resolveSoundPath(soundPath));
 
                 MediaPlayer player = new MediaPlayer(media);
 
-                // Repeat sound continuously
                 player.setCycleCount(MediaPlayer.INDEFINITE);
 
-                // Handle playback errors
                 player.setOnError(() -> {
 
                     System.err.println(
-                            "Media error: " + player.getError()
-                    );
+                            "Media error: " + player.getError());
 
                     players.remove(alarm.getId(), player);
                     player.dispose();
                 });
 
                 player.setOnReady(() -> {
+
                     player.play();
 
                     System.out.println(
-                            "Playing alarm sound: " + alarm.getTitle()
-                    );
+                            "Playing alarm sound: " + alarm.getTitle());
                 });
 
                 players.put(alarm.getId(), player);
@@ -71,14 +69,95 @@ public class AlarmSoundManager {
             } catch (Exception exception) {
 
                 System.err.println(
-                        "Could not play alarm sound: " +
-                        exception.getMessage()
-                );
+                        "Could not play alarm sound: "
+                                + exception.getMessage());
             }
         });
     }
 
-    // Resolve sound file from resources or computer storage
+    // Preview a sound once before selecting it
+    public void previewSound(String soundPath) {
+
+        if (soundPath == null || soundPath.isBlank()) {
+            System.err.println("No preview sound selected.");
+            return;
+        }
+
+        Platform.runLater(() -> {
+
+            try {
+
+                // Do not preview over a currently ringing alarm
+                if (!players.isEmpty()) {
+                    System.out.println(
+                            "Stop the ringing alarm before previewing music.");
+                    return;
+                }
+
+                stopPreviewOnFxThread();
+
+                Media media = new Media(resolveSoundPath(soundPath));
+
+                previewPlayer = new MediaPlayer(media);
+
+                previewPlayer.setCycleCount(1);
+
+                MediaPlayer currentPlayer = previewPlayer;
+
+                currentPlayer.setOnReady(currentPlayer::play);
+
+                currentPlayer.setOnEndOfMedia(() -> {
+
+                    currentPlayer.stop();
+                    currentPlayer.dispose();
+
+                    if (previewPlayer == currentPlayer) {
+                        previewPlayer = null;
+                    }
+                });
+
+                currentPlayer.setOnError(() -> {
+
+                    System.err.println(
+                            "Preview error: " + currentPlayer.getError());
+
+                    currentPlayer.dispose();
+
+                    if (previewPlayer == currentPlayer) {
+                        previewPlayer = null;
+                    }
+                });
+
+                System.out.println(
+                        "Previewing sound: " + soundPath);
+
+            } catch (Exception exception) {
+
+                System.err.println(
+                        "Could not preview sound: "
+                                + exception.getMessage());
+            }
+        });
+    }
+
+    // Stop preview music
+    public void stopPreview() {
+
+        Platform.runLater(this::stopPreviewOnFxThread);
+    }
+
+    private void stopPreviewOnFxThread() {
+
+        if (previewPlayer != null) {
+
+            previewPlayer.stop();
+            previewPlayer.dispose();
+
+            previewPlayer = null;
+        }
+    }
+
+    // Resolve a resource path or external computer file
     private String resolveSoundPath(String soundPath) {
 
         URL resource = getClass().getResource(soundPath);
@@ -94,11 +173,9 @@ public class AlarmSoundManager {
         }
 
         throw new IllegalArgumentException(
-                "Sound file not found: " + soundPath
-        );
+                "Sound file not found: " + soundPath);
     }
 
-    // Pause an alarm sound
     public void pause(int alarmId) {
 
         Platform.runLater(() -> {
@@ -107,13 +184,10 @@ public class AlarmSoundManager {
 
             if (player != null) {
                 player.pause();
-
-                System.out.println("Alarm sound paused.");
             }
         });
     }
 
-    // Resume a paused alarm sound
     public void resume(int alarmId) {
 
         Platform.runLater(() -> {
@@ -122,13 +196,10 @@ public class AlarmSoundManager {
 
             if (player != null) {
                 player.play();
-
-                System.out.println("Alarm sound resumed.");
             }
         });
     }
 
-    // Stop an alarm sound completely
     public void stop(int alarmId) {
 
         Platform.runLater(() -> stopOnFxThread(alarmId));
@@ -139,6 +210,7 @@ public class AlarmSoundManager {
         MediaPlayer player = players.remove(alarmId);
 
         if (player != null) {
+
             player.stop();
             player.dispose();
 
@@ -146,10 +218,11 @@ public class AlarmSoundManager {
         }
     }
 
-    // Stop all alarm sounds
     public void stopAll() {
 
         Platform.runLater(() -> {
+
+            stopPreviewOnFxThread();
 
             for (Integer alarmId : players.keySet()) {
                 stopOnFxThread(alarmId);
@@ -159,7 +232,6 @@ public class AlarmSoundManager {
         });
     }
 
-    // Check whether an alarm has a player
     public boolean hasPlayer(int alarmId) {
         return players.containsKey(alarmId);
     }
