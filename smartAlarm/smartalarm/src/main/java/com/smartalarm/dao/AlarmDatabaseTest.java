@@ -48,7 +48,10 @@ public class AlarmDatabaseTest {
             System.out.println("\nRetrieving test alarm...");
 
             Optional<Alarm> retrievedAlarm =
-                    alarmDAO.getAlarmById(testId);
+                    alarmDAO.getAlarmById(
+                            testAlarm.getId(),
+                            testAlarm.getUserId()
+                    );
 
             if (retrievedAlarm.isPresent()) {
 
@@ -68,10 +71,15 @@ public class AlarmDatabaseTest {
             // 4. Delete test record
             System.out.println("\nDeleting test alarm...");
 
-            boolean deleted = alarmDAO.deleteAlarm(testId);
+            boolean deleted = alarmDAO.deleteAlarm(
+                    testAlarm.getId(),
+                    testAlarm.getUserId()
+            );
 
             if (deleted) {
                 System.out.println("Test alarm deleted successfully!");
+            } else {
+                System.out.println("Test alarm could not be deleted!");
             }
 
             System.out.println("\nDATABASE TEST COMPLETED!");

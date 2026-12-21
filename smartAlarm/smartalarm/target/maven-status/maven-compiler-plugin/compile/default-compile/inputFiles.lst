@@ -2,6 +2,7 @@ D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\s
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\controller\AlarmController.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\dao\AlarmDAO.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\dao\AlarmDatabaseTest.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\dao\UserDAO.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\database\MongoDBConnection.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\engine\AlarmNotificationManager.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\engine\AlarmScheduler.java
@@ -11,5 +12,13 @@ D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\s
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\model\Alarm.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\model\AlarmStatus.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\model\RepeatType.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\model\User.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\repository\AlarmRepository.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\security\PasswordUtil.java
 D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\service\AlarmService.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\service\AuthenticationService.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\session\UserSession.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\views\AlarmView.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\views\DashboardView.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\views\LoginView.java
+D:\YEAR2\Smart Alarm Management System\smartAlarm\smartalarm\src\main\java\com\smartalarm\views\RegisterView.java

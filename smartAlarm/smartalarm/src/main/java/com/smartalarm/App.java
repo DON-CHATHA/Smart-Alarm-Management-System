@@ -660,7 +660,15 @@ public class App extends Application {
                                 trigger.dismiss(alarmId);
                         }
 
-                        boolean deleted = alarmDAO.deleteAlarm(alarmId);
+                        boolean deleted = alarmDAO.deleteAlarm(
+                                        selectedAlarm.getId(),
+                                        selectedAlarm.getUserId());
+
+                        if (deleted) {
+                                System.out.println("Alarm deleted successfully!");
+                        } else {
+                                System.out.println("Alarm could not be deleted!");
+                        }
 
                         if (deleted) {
 

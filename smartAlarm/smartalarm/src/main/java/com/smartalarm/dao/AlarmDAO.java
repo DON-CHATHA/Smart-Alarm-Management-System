@@ -3,6 +3,7 @@ package com.smartalarm.dao;
 
 import com.smartalarm.database.MongoDBConnection;
 import com.smartalarm.model.Alarm;
+import com.smartalarm.model.RepeatType;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.ReplaceOptions;
@@ -26,16 +27,14 @@ public class AlarmDAO {
                 .getDatabase()
                 .getCollection("alarms");
 
-        // Ensure every alarm has a unique ID
+        // Alarm IDs remain globally unique.
         collection.createIndex(
                 new Document("id", 1),
-                new com.mongodb.client.model.IndexOptions().unique(true)
-        );
+                new com.mongodb.client.model.IndexOptions()
+                        .unique(true));
     }
 
-    // Convert Alarm object into MongoDB document
     private Document toDocument(Alarm alarm) {
-
         return new Document("id", alarm.getId())
                 .append("userId", alarm.getUserId())
                 .append("title", alarm.getTitle())
@@ -47,69 +46,63 @@ public class AlarmDAO {
                 .append("snoozeMinutes", alarm.getSnoozeMinutes());
     }
 
-    // Convert MongoDB document into Alarm object
     private Alarm fromDocument(Document document) {
-
         return new Alarm(
                 document.getInteger("id"),
                 document.getInteger("userId"),
                 document.getString("title"),
                 LocalDate.parse(document.getString("alarmDate")),
                 LocalTime.parse(document.getString("alarmTime")),
-                com.smartalarm.model.RepeatType.valueOf(
-                        document.getString("repeatType")
-                ),
+                RepeatType.valueOf(document.getString("repeatType")),
                 document.getBoolean("enabled", true),
                 document.getString("soundPath"),
-                document.getInteger("snoozeMinutes", 1)
-        );
+                document.getInteger("snoozeMinutes", 1));
     }
 
-    // CREATE: Save an alarm
+    // CREATE
     public void saveAlarm(Alarm alarm) {
-
         collection.replaceOne(
-                Filters.eq("id", alarm.getId()),
+                Filters.and(
+                        Filters.eq("id", alarm.getId()),
+                        Filters.eq("userId", alarm.getUserId())),
                 toDocument(alarm),
-                new ReplaceOptions().upsert(true)
-        );
+                new ReplaceOptions().upsert(true));
 
         System.out.println("Alarm saved: " + alarm.getTitle());
     }
 
-    // READ: Retrieve all alarms
+    // READ: All alarms (administrative use only)
     public List<Alarm> getAllAlarms() {
-
         List<Alarm> alarms = new ArrayList<>();
 
         for (Document document : collection.find()
                 .sort(Sorts.ascending("alarmDate", "alarmTime"))) {
-
             alarms.add(fromDocument(document));
         }
 
         return alarms;
     }
 
-    // READ: Retrieve alarms belonging to one user
+    // READ: Only alarms belonging to the logged-in user
     public List<Alarm> getAlarmsByUserId(int userId) {
-
         List<Alarm> alarms = new ArrayList<>();
 
-        for (Document document :
-                collection.find(Filters.eq("userId", userId))) {
-
+        for (Document document : collection.find(
+                Filters.eq("userId", userId))
+                .sort(Sorts.ascending("alarmDate", "alarmTime"))) {
             alarms.add(fromDocument(document));
         }
 
         return alarms;
     }
 
-    // READ: Retrieve one alarm by ID
-    public Optional<Alarm> getAlarmById(int id) {
-
-        Document document =
-                collection.find(Filters.eq("id", id)).first();
+    // READ: Find an alarm owned by a particular user
+    public Optional<Alarm> getAlarmById(int id, int userId) {
+        Document document = collection.find(
+                Filters.and(
+                        Filters.eq("id", id),
+                        Filters.eq("userId", userId)))
+                .first();
 
         if (document == null) {
             return Optional.empty();
@@ -118,22 +111,34 @@ public class AlarmDAO {
         return Optional.of(fromDocument(document));
     }
 
-    // UPDATE: Update an existing alarm
-    public void updateAlarm(Alarm alarm) {
-
-        collection.replaceOne(
-                Filters.eq("id", alarm.getId()),
-                toDocument(alarm)
-        );
-
-        System.out.println("Alarm updated: " + alarm.getTitle());
+    // UPDATE: Only the owner can update the alarm
+    public boolean updateAlarm(Alarm alarm) {
+        return collection.replaceOne(
+                Filters.and(
+                        Filters.eq("id", alarm.getId()),
+                        Filters.eq("userId", alarm.getUserId())),
+                toDocument(alarm)).getModifiedCount() > 0;
     }
 
-    // DELETE: Delete an alarm
-    public boolean deleteAlarm(int id) {
-
+    // DELETE: Only the owner can delete the alarm
+    public boolean deleteAlarm(int id, int userId) {
         return collection.deleteOne(
-                Filters.eq("id", id)
-        ).getDeletedCount() > 0;
+                Filters.and(
+                        Filters.eq("id", id),
+                        Filters.eq("userId", userId)))
+                .getDeletedCount() > 0;
+    }
+
+    // Generate the next globally unique integer alarm ID
+    public int getNextAlarmId() {
+        Document highest = collection.find()
+                .sort(Sorts.descending("id"))
+                .first();
+
+        if (highest == null) {
+            return 1;
+        }
+
+        return highest.getInteger("id") + 1;
     }
 }
